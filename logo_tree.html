@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>digital tree aplikasoft</title>
+<!-- Подключаем SVG.js для удобной работы с SVG -->
+<script src="https://cdn.jsdelivr.net/npm/@svgdotjs/svg.js@3.2.4/dist/svg.min.js"></script>
+
+<style>
+  /* ---- Базовая разметка страницы ---- */
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    width: 100%;
+    /* центрируем контейнер по горизонтали и вертикали */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #fff;
+  }
+
+  /* Контейнер для SVG */
+  #drawing {
+    width: 80vw;   /* 80% ширины экрана */
+    height: 80vh;  /* 80% высоты экрана */
+  }
+
+  /* SVG растягиваем на весь контейнер */
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible; /* не обрезаем анимацию за границами */
+  }
+
+  /* ---- Анимации ---- */
+
+  /* Рост палочек горшка снизу вверх */
+  .potGrow {
+    transform-box: fill-box;
+    transform-origin: 50% 100%; /* масштабируем от нижней точки */
+    transform: scaleY(0);       /* начинаем с нулевой высоты */
+    animation: potGrowAnim 0.15s ease-in-out forwards;
+  }
+  @keyframes potGrowAnim { to { transform: scaleY(1); } }
+
+  /* Рост основного ствола снизу вверх */
+  .trunk {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transform: scaleY(0);
+    animation: trunkGrow 0.3s ease-in-out forwards;
+  }
+  @keyframes trunkGrow { to { transform: scaleY(1); } }
+
+  /* Появление веток, кругов и кроны с лёгким масштабом */
+  .branch {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(0);
+    animation: branchPop 0.2s ease-in-out forwards;
+  }
+  @keyframes branchPop {
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  /* Плавное проявление рамки-контурa */
+  .frame {
+    opacity: 0;
+    animation: frameFade 0.3s ease-in-out forwards;
+  }
+  @keyframes frameFade { to { opacity: 1; } }
+</style>
+</head>
+
+<body>
+<div id="drawing"></div>
+
+<script>
+/* ==================== Настройка и создание корневого SVG ==================== */
+const draw = SVG()
+  .addTo('#drawing')        // добавляем в div
+  .size('100%','100%')      // занимаем всю область контейнера
+  .attr({preserveAspectRatio:'xMidYMid meet'}); // сохраняем пропорции и центрируем
+const root = draw.group();  // общий контейнер для всех элементов
+
+/* ==================== Координаты фигур ==================== */
+/* Каждая фигура — path-строка в формате SVG. */
+const potPaths = [ // три горизонтальные палочки горшка
+ "M 443.78,1026.17 L 443.78,1045.79 L 372.19,1045.79 L 372.19,1026.17 z",
+ "M 461.10,986.91  L 461.10,1006.54 L 357.18,1006.54 L 357.18,986.91  z",
+ "M 483.03,947.65  L 483.03,967.28  L 334.09,967.28  L 334.09,947.65  z"
+];
+const trunkOnly = [ // основной ствол
+ "M 398.75,797.36 L 418.38,797.36 L 418.38,947.65 L 398.75,947.65 z"
+];
+const trunkBranches = [ // боковые ветки
+ "M 363.51,839.58 L 398.75,856.95 L 398.75,873.59 L 356.91,852.97 Z",
+ "M 418.38,888.27 L 446.59,862.55 L 456.07,874.11 L 418.38,908.48 Z"
+];
+const branchCircles = [ // круги на ветках
+ "M 492.01,854.21 A 23.47,23.47 0 0 0 445.06,854.21 A 23.47,23.47 0 0 0 492.01,854.21 z",
+ "M 363.72,836.43 A 23.47,23.47 0 0 0 316.77,836.43 A 23.47,23.47 0 0 0 363.72,836.43 z",
+ "M 437.77,769.85 A 29.20,29.20 0 0 0 379.35,769.85 A 29.20,29.20 0 0 0 437.77,769.85 z"
+];
+const crownPaths = [ // крона дерева
+ "M 328.73,770.24 A 66.39,66.39 0 1 0 375.30,891.39 L 364.45,874.83 A 46.59,46.59 0 1 1 352.48,791.27 Z",
+ "M 452.92,810.31 L 485.78,790.10 A 79.83,79.83 0 1 0 328.73,770.24 L 352.48,791.27 A 60.03,60.03 0 1 1 452.92,810.31 Z",
+ "M 448.05,917.37 A 66.39,66.39 0 1 0 485.78,790.10 L 452.92,810.31 A 46.59,46.59 0 1 1 454.01,898.49 Z"
+];
+const frame = "M 619.86,864.32 A 211.89,211.89 0 0 0 196.08,864.32 A 211.89,211.89 0 0 0 619.86,864.32 z";
+
+/* ==================== Цвета ==================== */
+const potColor   = '#000';     // горшок чёрный
+const trunkColor = '#8B4513';  // ствол коричневый
+const green      = '#228B22';  // крона и контур зелёные
+
+/* ==================== Группы элементов ==================== */
+const potGroup   = root.group();   // для палочек горшка
+const trunkMain  = root.group();   // основной ствол
+const branchGrp  = root.group();   // ветки, круги и крона
+
+/* ==================== Анимация по шагам ==================== */
+
+/* 1. Горшок — три палочки растут снизу вверх по очереди */
+potPaths.forEach((p,i)=>{
+  const el = potGroup.path(p)
+      .fill(potColor)
+      .stroke({color: potColor, width:1})
+      .addClass('potGrow');
+  el.node.style.animationDelay = (i * 0.15) + 's'; // задержка для последовательности
+});
+
+/* 2. Основной ствол появляется после горшка */
+const trunkDelay = potPaths.length * 0.15 + 0.1;
+trunkOnly.forEach(p=>{
+  const el = trunkMain.path(p)
+      .fill(trunkColor)
+      .stroke({color: trunkColor, width:1})
+      .addClass('trunk');
+  el.node.style.animationDelay = trunkDelay + 's';
+});
+
+/* 3. Боковые ветки, круги и крона — лёгкое масштабное появление */
+const branchDelay = trunkDelay + 0.3;
+const stagger = 0.05; // интервал между элементами
+[...trunkBranches, ...branchCircles, ...crownPaths].forEach((p,i)=>{
+  const color = trunkBranches.includes(p) ? trunkColor : green;
+  const el = branchGrp.path(p)
+      .fill(color)
+      .stroke({color: color, width:1})
+      .addClass('branch');
+  el.node.style.animationDelay = (branchDelay + i * stagger) + 's';
+});
+
+/* 4. Зелёный контур — появляется самым последним */
+const frameDelay =
+      branchDelay +
+      (trunkBranches.length + branchCircles.length + crownPaths.length) * stagger +
+      0.3;
+root.path(frame)
+    .fill('none')
+    .stroke({color: green, width: 2})
+    .addClass('frame')
+    .node.style.animationDelay = frameDelay + 's';
+
+/* ==================== Центрирование и масштаб ==================== */
+/* Определяем размеры всего рисунка и добавляем небольшой отступ,
+   чтобы контур не обрезался по краям */
+const box = root.bbox();
+const margin = 20;
+draw.viewbox(
+  box.x - margin,
+  box.y - margin,
+  box.width  + margin * 2,
+  box.height + margin * 2
+);
+</script>
+</body>
+</html>
